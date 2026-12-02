@@ -1,0 +1,76 @@
+"""Typed configuration: dataclasses define the keys; Hydra composes conf/train.yaml."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import cast
+
+from hydra import compose, initialize_config_dir
+from omegaconf import OmegaConf
+{%- if 'wandb' in components %}
+
+from {{ package_name }}.wandb_logging import WandbConfig
+{%- endif %}
+
+CONF_DIR = Path(__file__).resolve().parent / "conf"
+
+
+@dataclass
+class PathsConfig:
+    """Where outputs go, relative to the working directory unless absolute."""
+
+    logs_dir: str = "logs"
+
+
+@dataclass
+class DataConfig:
+    """The synthetic dataset and its loaders."""
+
+    num_samples: int = 512
+    batch_size: int = 32
+    num_workers: int = 0
+
+
+@dataclass
+class ModelConfig:
+    """Shape and optimiser of the classifier."""
+
+    input_dim: int = 8
+    hidden_dim: int = 32
+    num_classes: int = 2
+    learning_rate: float = 1e-3
+
+
+@dataclass
+class TrainerConfig:
+    """Options passed to the Lightning Trainer."""
+
+    max_epochs: int = 3
+    accelerator: str = "cpu"
+    fast_dev_run: bool = False
+    log_every_n_steps: int = 10
+
+
+@dataclass
+class TrainConfig:
+    """The whole run configuration."""
+
+    seed: int = 42
+    paths: PathsConfig = field(default_factory=PathsConfig)
+    data: DataConfig = field(default_factory=DataConfig)
+    model: ModelConfig = field(default_factory=ModelConfig)
+    trainer: TrainerConfig = field(default_factory=TrainerConfig)
+{%- if 'wandb' in components %}
+    wandb: WandbConfig = field(default_factory=WandbConfig)
+{%- endif %}
+
+
+def load_config(overrides: Sequence[str] = ()) -> TrainConfig:
+    """Compose conf/train.yaml with Hydra-style overrides and validate the result.
+
+    Unknown keys and wrong types raise before any training starts.
+    """
+    with initialize_config_dir(config_dir=str(CONF_DIR), version_base=None):
+        raw = compose(config_name="train", overrides=list(overrides))
+    merged = OmegaConf.merge(OmegaConf.structured(TrainConfig), raw)
+    return cast(TrainConfig, OmegaConf.to_object(merged))

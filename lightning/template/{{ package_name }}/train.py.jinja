@@ -1,0 +1,68 @@
+"""Training entry point: `python -m {{ package_name }}.train [--print-config] [key=value ...]`."""
+
+import argparse
+import sys
+from collections.abc import Sequence
+
+from lightning.pytorch import Trainer, seed_everything
+from lightning.pytorch.loggers import CSVLogger, Logger
+from omegaconf import OmegaConf
+
+from {{ package_name }}.config import TrainConfig, load_config
+from {{ package_name }}.datamodule import SyntheticDataModule
+from {{ package_name }}.model import Classifier
+{%- if 'wandb' in components %}
+from {{ package_name }}.wandb_logging import build_wandb_logger
+{%- endif %}
+
+
+def build_loggers(cfg: TrainConfig) -> list[Logger]:
+    """Return the CSV logger, plus Weights & Biases when the flag is on."""
+    loggers: list[Logger] = [CSVLogger(save_dir=cfg.paths.logs_dir, name="csv")]
+{%- if 'wandb' in components %}
+    if cfg.wandb.enabled:
+        loggers.append(build_wandb_logger(cfg.wandb, save_dir=cfg.paths.logs_dir))
+{%- endif %}
+    return loggers
+
+
+def run(cfg: TrainConfig) -> str:
+    """Train the classifier on the synthetic data and return the logs directory."""
+    seed_everything(cfg.seed, workers=True)
+    datamodule = SyntheticDataModule(cfg.data, cfg.model, seed=cfg.seed)
+    model = Classifier(cfg.model)
+    trainer = Trainer(
+        max_epochs=cfg.trainer.max_epochs,
+        accelerator=cfg.trainer.accelerator,
+        fast_dev_run=cfg.trainer.fast_dev_run,
+        log_every_n_steps=cfg.trainer.log_every_n_steps,
+        logger=build_loggers(cfg),
+        default_root_dir=cfg.paths.logs_dir,
+        enable_checkpointing=False,
+    )
+    trainer.fit(model, datamodule=datamodule)
+    return cfg.paths.logs_dir
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Parse arguments, print the configuration or train, and return the exit status."""
+    parser = argparse.ArgumentParser(description="Train the classifier.")
+    parser.add_argument(
+        "--print-config",
+        action="store_true",
+        help="print the merged, validated configuration and exit",
+    )
+    parser.add_argument(
+        "overrides", nargs="*", help="Hydra-style overrides, for example trainer.max_epochs=1"
+    )
+    args = parser.parse_args(argv)
+    cfg = load_config(args.overrides)
+    if args.print_config:
+        print(OmegaConf.to_yaml(OmegaConf.structured(cfg)))
+        return 0
+    run(cfg)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

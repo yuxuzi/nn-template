@@ -1,0 +1,37 @@
+"""Weights & Biases logging runs offline in tests: no account, no network."""
+
+from pathlib import Path
+
+from lightning.pytorch import Trainer
+from lightning.pytorch.loggers import WandbLogger
+
+from {{ package_name }}.config import DataConfig, ModelConfig
+from {{ package_name }}.datamodule import SyntheticDataModule
+from {{ package_name }}.model import Classifier
+from {{ package_name }}.wandb_logging import WandbConfig, build_wandb_logger
+
+
+def test_config_is_off_by_default() -> None:
+    assert WandbConfig().enabled is False
+
+
+def test_offline_logger_trains_with_fast_dev_run(tmp_path: Path) -> None:
+    logger = build_wandb_logger(
+        WandbConfig(enabled=True, project="{{ project_name }}", offline=True),
+        save_dir=str(tmp_path),
+    )
+    assert isinstance(logger, WandbLogger)
+    model_config = ModelConfig()
+    datamodule = SyntheticDataModule(
+        DataConfig(num_samples=64, batch_size=16), model_config, seed=0
+    )
+    trainer = Trainer(
+        fast_dev_run=True,
+        accelerator="cpu",
+        logger=logger,
+        enable_checkpointing=False,
+        enable_progress_bar=False,
+        default_root_dir=str(tmp_path),
+    )
+    trainer.fit(Classifier(model_config), datamodule=datamodule)
+    assert trainer.global_step > 0

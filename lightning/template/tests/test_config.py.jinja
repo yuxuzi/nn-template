@@ -1,0 +1,30 @@
+"""Configuration loads from conf/train.yaml, accepts overrides, and rejects unknown keys."""
+
+import pytest
+from hydra.errors import ConfigCompositionException
+
+from {{ package_name }}.config import TrainConfig, load_config
+
+
+def test_defaults_load_as_typed_dataclasses() -> None:
+    cfg = load_config()
+    assert isinstance(cfg, TrainConfig)
+    assert cfg.seed == 42
+    assert cfg.trainer.accelerator == "cpu"
+
+
+def test_overrides_apply_and_keep_types() -> None:
+    cfg = load_config(["trainer.max_epochs=1", "model.learning_rate=0.01", "seed=7"])
+    assert cfg.trainer.max_epochs == 1
+    assert cfg.model.learning_rate == 0.01
+    assert cfg.seed == 7
+
+
+def test_unknown_key_is_refused() -> None:
+    with pytest.raises(ConfigCompositionException):
+        load_config(["trainer.max_epoch=1"])
+
+
+def test_wrong_type_is_refused() -> None:
+    with pytest.raises(Exception, match="max_epochs"):
+        load_config(["trainer.max_epochs=many"])

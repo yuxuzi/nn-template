@@ -1,0 +1,17 @@
+contract = 1
+id = "lightning"
+name = "PyTorch Lightning project"
+description = "A PyTorch Lightning 2 training project: a LightningModule, a LightningDataModule over synthetic data, typed Hydra configuration, seeded runs, CSV logs, and offline CPU tests."
+version = "1"
+kind = "cli"
+status = "stable"
+supported_python = ["3.11", "3.12", "3.13", "3.14", "3.15"]
+default_components = []
+optional_components = ["wandb"]
+dependencies = []
+questions = ["description", "author", "email", "python_version", "license"]
+lifecycle_commands = ["uv sync", "uv run ruff check .", "uv run ruff format --check .", "uv run mypy {package} tests", "uv run pytest", "uv run python -m {package}.train --print-config"]
+security_posture = "No secrets are needed: the training data is generated in memory and nothing is downloaded. On Linux, torch is installed from the PyTorch CPU index (download.pytorch.org) and other platforms use PyPI. Weights & Biases (the wandb component) is off by default; when enabled it needs an API key from the environment. The checks run offline CPU training only: they do not test GPU or multi-device training, checkpoint restore, online W&B logging, or the training data pipeline on real data."
+
+[dependency_groups]
+dev = ["mypy>=1.11", "pytest>=8.0", "ruff>=0.6"]

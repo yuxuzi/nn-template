@@ -1,0 +1,7 @@
+contract = 1
+id = "nn-template"
+name = "PyTorch Lightning training project"
+description = "A PyTorch Lightning 2 training project with a LightningModule, a synthetic LightningDataModule, Hydra configuration, seeded runs, CSV logs, and offline CPU tests; optional Weights & Biases logging."
+version = "1.0.0"
+categories = ["ai"]
+keywords = ["pytorch", "lightning", "training", "hydra", "machine-learning", "cpu", "uv"]

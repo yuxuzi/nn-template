@@ -1,0 +1,24 @@
+# Defaults for `python -m {{ package_name }}.train`. Every key must exist in config.py.
+seed: 42
+paths:
+  logs_dir: logs
+data:
+  num_samples: 512
+  batch_size: 32
+  num_workers: 0
+model:
+  input_dim: 8
+  hidden_dim: 32
+  num_classes: 2
+  learning_rate: 0.001
+trainer:
+  max_epochs: 3
+  accelerator: cpu
+  fast_dev_run: false
+  log_every_n_steps: 10
+{%- if 'wandb' in components %}
+wandb:
+  enabled: false
+  project: {{ project_name }}
+  offline: false
+{%- endif %}

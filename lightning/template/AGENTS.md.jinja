@@ -1,0 +1,50 @@
+# AGENTS.md
+
+Guidance for coding agents working in `{{ project_name }}`. `CLAUDE.md` imports this file.
+
+## Project
+
+{{ description.rstrip('.') }}. A typed Python {{ python_version }}+ package (`{{ package_name }}`)
+built on PyTorch Lightning 2, with configuration composed by Hydra and validated against dataclasses.
+`uv` is the only required tool: never use pip, virtualenv activation, or make.
+
+## Commands
+
+- Install or refresh the environment: `uv sync`
+- Test: `uv run pytest`
+- Lint: `uv run ruff check .`
+- Format: `uv run ruff format .` (check only: `uv run ruff format --check .`)
+- Type-check: `uv run mypy {{ package_name }} tests`
+- Print the merged configuration: `uv run python -m {{ package_name }}.train --print-config`
+- Train with overrides: `uv run python -m {{ package_name }}.train trainer.max_epochs=1 seed=7`
+- One-off tools without installing them: `uvx <tool>`
+
+## Layout
+
+- `{{ package_name }}/config.py` — dataclasses for every setting and `load_config()`, the only reader of `conf/`.
+- `{{ package_name }}/conf/train.yaml` — defaults; every key must exist in `config.py`.
+- `{{ package_name }}/model.py` — the `LightningModule`; no data loading or I/O.
+- `{{ package_name }}/datamodule.py` — the `LightningDataModule` over a synthetic, seeded dataset generated in memory.
+- `{{ package_name }}/train.py` — the entry point: seeding, the `Trainer`, and the loggers.
+- `tests/` — pytest suite, one module per source module, plus one `Trainer(fast_dev_run=True)` run on CPU.
+
+## Conventions
+
+- Keep configuration in `config.py`; never read environment variables or YAML files elsewhere.
+- Seed through `seed_everything` in `train.py` only; do not call `torch.manual_seed` in library code.
+- Put tensors on the device the `Trainer` chooses; do not hard-code `cuda`.
+- Type-annotate everything; mypy runs in strict mode and must stay clean.
+- Ruff owns formatting and import order. Add dependencies with `uv add` or `uv add --dev`; never edit `uv.lock` by hand.
+- The torch CPU index is set in `pyproject.toml` (`[tool.uv.sources]`); do not change it without asking.
+
+## Testing
+
+- Tests run offline on CPU, must not download datasets or weights, and must not use real credentials.
+- Add or update tests with every behavior change, including the failure path.
+- Before reporting work as done, run the test, lint, format, and type-check commands above and report the real results.
+
+## Safety
+
+- Never read, print, or commit `.env` files, API keys, or tokens. Weights & Biases keys come from the environment only.
+- Do not change dependency version bounds or the torch index without asking first.
+- Prefer small, reviewable diffs; explain any change that touches more than one module.

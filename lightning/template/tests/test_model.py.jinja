@@ -1,0 +1,31 @@
+"""The classifier trains with Trainer(fast_dev_run=True) on CPU, offline."""
+
+import torch
+from lightning.pytorch import Trainer
+
+from {{ package_name }}.config import DataConfig, ModelConfig
+from {{ package_name }}.datamodule import SyntheticDataModule
+from {{ package_name }}.model import Classifier
+
+
+def test_forward_returns_one_score_per_class() -> None:
+    config = ModelConfig(input_dim=4, hidden_dim=8, num_classes=3)
+    scores = Classifier(config)(torch.zeros(5, 4))
+    assert scores.shape == (5, 3)
+
+
+def test_fast_dev_run_trains_on_cpu(tmp_path: object) -> None:
+    model_config = ModelConfig()
+    datamodule = SyntheticDataModule(
+        DataConfig(num_samples=64, batch_size=16), model_config, seed=0
+    )
+    trainer = Trainer(
+        fast_dev_run=True,
+        accelerator="cpu",
+        logger=False,
+        enable_checkpointing=False,
+        enable_progress_bar=False,
+        default_root_dir=str(tmp_path),
+    )
+    trainer.fit(Classifier(model_config), datamodule=datamodule)
+    assert trainer.global_step > 0

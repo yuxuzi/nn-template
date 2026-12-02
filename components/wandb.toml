@@ -1,0 +1,21 @@
+contract = 1
+id = "wandb"
+name = "Weights & Biases logging"
+description = "An optional WandbLogger behind the wandb.enabled config flag; off by default, and the tests run it in offline mode."
+version = "1"
+status = "stable"
+compatible_profiles = ["lightning"]
+dependencies = ["wandb>=0.18"]
+paths = ["{package}/wandb_logging.py", "tests/test_wandb_logging.py"]
+questions = []
+security_notes = [
+    "Online logging needs a Weights & Biases API key: supply it with WANDB_API_KEY or `wandb login`, never in a committed file.",
+    "wandb.enabled is false by default, so no run data leaves the machine unless the flag is set.",
+]
+
+[[settings]]
+name = "WANDB_API_KEY"
+type = "str"
+description = "Weights & Biases API key, read by the wandb client from the environment when online logging is enabled."
+required_in_production = false
+secret = true

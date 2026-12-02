@@ -1,0 +1,72 @@
+"""A LightningDataModule over a synthetic classification dataset generated in memory."""
+
+import torch
+from lightning.pytorch import LightningDataModule
+from torch import Tensor
+from torch.utils.data import DataLoader, Subset, TensorDataset, random_split
+
+from {{ package_name }}.config import DataConfig, ModelConfig
+
+
+def make_synthetic_dataset(
+    num_samples: int, input_dim: int, num_classes: int, seed: int
+) -> TensorDataset:
+    """Generate features and labels; labels are quantile bins of a fixed linear projection."""
+    generator = torch.Generator().manual_seed(seed)
+    features = torch.randn(num_samples, input_dim, generator=generator)
+    direction = torch.randn(input_dim, generator=generator)
+    scores = features @ direction
+    quantiles = torch.linspace(0.0, 1.0, num_classes + 1)[1:-1]
+    edges = torch.quantile(scores, quantiles)
+    labels = torch.bucketize(scores, edges)
+    return TensorDataset(features, labels)
+
+
+class SyntheticDataModule(LightningDataModule):
+    """Split a generated dataset into training and validation sets with a seeded generator."""
+
+    def __init__(self, data: DataConfig, model: ModelConfig, seed: int) -> None:
+        """Keep the configuration; the dataset is generated in `setup`."""
+        super().__init__()
+        self.data_config = data
+        self.model_config = model
+        self.seed = seed
+        self.train_set: Subset[tuple[Tensor, ...]] | None = None
+        self.val_set: Subset[tuple[Tensor, ...]] | None = None
+
+    def setup(self, stage: str | None = None) -> None:
+        """Generate the dataset and split off one fifth for validation."""
+        dataset = make_synthetic_dataset(
+            self.data_config.num_samples,
+            self.model_config.input_dim,
+            self.model_config.num_classes,
+            self.seed,
+        )
+        num_val = max(1, len(dataset) // 5)
+        generator = torch.Generator().manual_seed(self.seed)
+        train, val = random_split(dataset, [len(dataset) - num_val, num_val], generator=generator)
+        self.train_set = train
+        self.val_set = val
+
+    def train_dataloader(self) -> DataLoader[tuple[Tensor, ...]]:
+        """Return a shuffled loader over the training split."""
+        return DataLoader(
+            self._require(self.train_set),
+            batch_size=self.data_config.batch_size,
+            shuffle=True,
+            num_workers=self.data_config.num_workers,
+        )
+
+    def val_dataloader(self) -> DataLoader[tuple[Tensor, ...]]:
+        """Return a loader over the validation split."""
+        return DataLoader(
+            self._require(self.val_set),
+            batch_size=self.data_config.batch_size,
+            num_workers=self.data_config.num_workers,
+        )
+
+    @staticmethod
+    def _require(dataset: Subset[tuple[Tensor, ...]] | None) -> Subset[tuple[Tensor, ...]]:
+        if dataset is None:
+            raise RuntimeError("call setup() before requesting a dataloader")
+        return dataset

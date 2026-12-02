@@ -1,0 +1,54 @@
+# {{ project_name }}
+
+{{ description }}
+
+## Setup
+
+Requires Python {{ python_version }} or later and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+```
+
+On Linux, `uv sync` installs the CPU build of torch from the PyTorch index; other platforms install
+torch from PyPI.
+
+## Train
+
+```bash
+uv run python -m {{ package_name }}.train
+uv run python -m {{ package_name }}.train trainer.max_epochs=1 seed=7
+uv run python -m {{ package_name }}.train --print-config
+```
+
+Overrides use Hydra's syntax and are validated against the dataclasses in `{{ package_name }}/config.py`:
+a misspelled key fails before training starts. CSV metrics are written to `./logs/csv/`
+(change `paths.logs_dir` to move them).
+{%- if 'wandb' in components %}
+
+### Weights & Biases (optional)
+
+The `wandb` component adds a `WandbLogger` behind `wandb.enabled`, which is `false` by default.
+To log online, set `wandb.enabled=true` and provide an API key through `WANDB_API_KEY` or
+`wandb login`. Set `wandb.offline=true` to keep runs on disk only.
+{%- endif %}
+
+## Test and check
+
+```bash
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy {{ package_name }} tests
+```
+
+The tests run offline on CPU: they generate their data in memory and run `Trainer(fast_dev_run=True)`.
+
+## Layout
+
+- `{{ package_name }}/config.py` — typed configuration and `load_config()`.
+- `{{ package_name }}/conf/train.yaml` — default values.
+- `{{ package_name }}/model.py` — the LightningModule.
+- `{{ package_name }}/datamodule.py` — the synthetic LightningDataModule.
+- `{{ package_name }}/train.py` — entry point.
+- `tests/` — offline tests.

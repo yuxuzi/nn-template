@@ -1,0 +1,41 @@
+"""The synthetic dataset is deterministic, correctly shaped, and split without overlap."""
+
+import torch
+
+from {{ package_name }}.config import DataConfig, ModelConfig
+from {{ package_name }}.datamodule import SyntheticDataModule, make_synthetic_dataset
+
+
+def test_dataset_shapes_and_label_range() -> None:
+    dataset = make_synthetic_dataset(num_samples=100, input_dim=6, num_classes=3, seed=1)
+    features, labels = dataset.tensors
+    assert features.shape == (100, 6)
+    assert labels.dtype == torch.long
+    assert set(labels.tolist()) <= {0, 1, 2}
+
+
+def test_dataset_is_reproducible_for_a_seed() -> None:
+    first = make_synthetic_dataset(num_samples=50, input_dim=4, num_classes=2, seed=7)
+    second = make_synthetic_dataset(num_samples=50, input_dim=4, num_classes=2, seed=7)
+    assert torch.equal(first.tensors[0], second.tensors[0])
+    assert torch.equal(first.tensors[1], second.tensors[1])
+
+
+def test_split_covers_every_sample_once() -> None:
+    datamodule = SyntheticDataModule(
+        DataConfig(num_samples=50, batch_size=8), ModelConfig(), seed=3
+    )
+    datamodule.setup("fit")
+    assert datamodule.train_set is not None and datamodule.val_set is not None
+    assert len(datamodule.train_set) + len(datamodule.val_set) == 50
+    assert len(datamodule.val_set) == 10
+
+
+def test_batches_have_features_and_labels() -> None:
+    datamodule = SyntheticDataModule(
+        DataConfig(num_samples=40, batch_size=16), ModelConfig(input_dim=8), seed=0
+    )
+    datamodule.setup("fit")
+    features, labels = next(iter(datamodule.train_dataloader()))
+    assert features.shape == (16, 8)
+    assert labels.shape == (16,)

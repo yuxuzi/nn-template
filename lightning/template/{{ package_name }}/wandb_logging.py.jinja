@@ -1,0 +1,19 @@
+"""Optional Weights & Biases logging, enabled by the wandb.enabled configuration flag."""
+
+from dataclasses import dataclass
+
+from lightning.pytorch.loggers import WandbLogger
+
+
+@dataclass
+class WandbConfig:
+    """Weights & Biases settings; logging stays off unless `enabled` is true."""
+
+    enabled: bool = False
+    project: str = "{{ project_name }}"
+    offline: bool = False
+
+
+def build_wandb_logger(config: WandbConfig, save_dir: str) -> WandbLogger:
+    """Return a WandbLogger; `offline` keeps all run data on disk."""
+    return WandbLogger(project=config.project, save_dir=save_dir, offline=config.offline)
